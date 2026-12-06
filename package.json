@@ -1,0 +1,33 @@
+{
+  "name": "help-guard",
+  "version": "1.0.0",
+  "description": "Make --help describe a Node script instead of running it: prints the file's own header comment and exits, before any import or client runs.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./first": "./first.mjs",
+    "./check": "./check.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "help-guard-check": "bin/help-guard-check.js"
+  },
+  "files": ["index.js", "first.mjs", "check.js", "bin", "README.md", "LICENSE"],
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["cli", "help", "usage", "argv", "safety", "scripts", "npm-scripts"],
+  "author": "Jeffrey Dick",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeffrey-nz/help-guard.git"
+  },
+  "homepage": "https://github.com/jeffrey-nz/help-guard#readme",
+  "bugs": {
+    "url": "https://github.com/jeffrey-nz/help-guard/issues"
+  }
+}
