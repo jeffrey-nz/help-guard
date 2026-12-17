@@ -137,6 +137,24 @@ test('an ES module may import Node built-ins before a statement-form guard, noth
   assert.match(inspect(bad).first, /dotenv/);
 });
 
+test('--package finds the script behind node flags that take a separate value', () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'pkg-'));
+  fs.mkdirSync(path.join(dir, 'scripts'));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ scripts: {
+    a: 'node -r dotenv/config scripts/a.js',
+    b: 'node --require ./preload.js scripts/b.js',
+    c: 'node --inspect scripts/c.js other.js',
+  } }));
+  for (const f of ['scripts/a.js', 'scripts/b.js', 'scripts/c.js']) fs.writeFileSync(path.join(dir, f), "require('dotenv').config();\n");
+  fs.writeFileSync(path.join(dir, 'preload.js'), "require('help-guard')(__filename);\n");
+  fs.writeFileSync(path.join(dir, 'other.js'), "require('help-guard')(__filename);\n");
+  const bin = path.join(__dirname, '..', 'bin', 'help-guard-check.js');
+  const r = spawnSync(process.execPath, [bin, '--package'], { cwd: dir, encoding: 'utf8' });
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stdout, /0\/3 scripts/);
+  for (const f of ['a', 'b', 'c']) assert.match(r.stdout, new RegExp(`scripts[\\\\/]${f}\\.js`));
+});
+
 test('a static import BELOW a statement-form guard still runs before it', () => {
   const hoisted = write('hoisted.mjs', "// usage\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nrequire('help-guard')(new URL(import.meta.url).pathname);\nimport 'dotenv/config';\n");
   const reexport = write('reexport.mjs', "// usage\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nrequire('help-guard')(new URL(import.meta.url).pathname);\nexport { client } from './client.mjs';\n");
