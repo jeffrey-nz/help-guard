@@ -154,3 +154,17 @@ test('--package finds the script behind node flags that take a separate value', 
   assert.match(r.stdout, /0\/3 scripts/);
   for (const f of ['a', 'b', 'c']) assert.match(r.stdout, new RegExp(`scripts[\\\\/]${f}\\.js`));
 });
+
+test('a static import BELOW a statement-form guard still runs before it', () => {
+  const hoisted = write('hoisted.mjs', "// usage\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nrequire('help-guard')(new URL(import.meta.url).pathname);\nimport 'dotenv/config';\n");
+  const reexport = write('reexport.mjs', "// usage\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nrequire('help-guard')(new URL(import.meta.url).pathname);\nexport { client } from './client.mjs';\n");
+  assert.strictEqual(inspect(hoisted).guarded, false);
+  assert.match(inspect(hoisted).first, /dotenv/);
+  assert.strictEqual(inspect(reexport).guarded, false);
+  assert.match(inspect(reexport).first, /client\.mjs/);
+});
+
+test('a built-in import written over several lines is still a built-in', () => {
+  const multi = write('multi-line.mjs', "// usage\nimport {\n  readFileSync,\n  writeFileSync,\n} from 'node:fs';\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nrequire('help-guard')(new URL(import.meta.url).pathname);\nconst { x } = await import('dotenv');\n");
+  assert.strictEqual(inspect(multi).guarded, true);
+});
