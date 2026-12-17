@@ -18,8 +18,12 @@ let files = args.filter((a) => !a.startsWith('--'));
 
 if (args.includes('--package')) {
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  // The script is the first .js after `node` and its flags. A flag such as `-r dotenv/config`
+  // takes its value as a separate word, which must be skipped too, or the script is missed
+  // (or the preload is checked in its place) and the check passes without looking at it.
+  const NODE_SCRIPT = /\bnode\s+(?:(?:(?:-r|--require|--import|--loader|--experimental-loader|-C|--conditions|--env-file|--watch-path)\s+\S+|-{1,2}[\w-]+(?:=\S*)?)\s+)*([\w./-]+\.(?:c|m)?js)\b/g;
   const run = Object.values(pkg.scripts || {})
-    .flatMap((cmd) => [...cmd.matchAll(/\bnode\s+(?:--\S+\s+)*([\w./-]+\.(?:c|m)?js)\b/g)].map((m) => m[1]));
+    .flatMap((cmd) => [...cmd.matchAll(NODE_SCRIPT)].map((m) => m[1]));
   const bins = typeof pkg.bin === 'string' ? [pkg.bin] : Object.values(pkg.bin || {});
   files.push(...run, ...bins);
 }
