@@ -18,14 +18,18 @@ function code(src) {
     .split('\n').map((l) => l.trim()).filter(Boolean);
 }
 
-const specifier = (line) => (line.match(/^import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/) || [])[1];
+// Every static import and re-export, in source order, with the line it starts on. Spans lines,
+// so `import {\n  a,\n} from 'node:fs'` is one import. `import(` and `import.meta` are not.
+const STATIC_DEP = /^(?:import\s*(?:[\w*{][^'"]*?\bfrom\s*)?|export\s*(?:\*|\{)[^'"]*?\bfrom\s*)['"]([^'"]+)['"]\s*;?/gm;
 
 /**
  * { guarded, esm, first } for one file.
  *  - CommonJS: the first statement must be the guard.
- *  - ES module: the first import must be `help-guard/first`, OR every import before the first
- *    statement must be a Node built-in (they run nothing of yours) and that statement the guard,
+ *  - ES module: the first import must be `help-guard/first`, OR every static import in the file
+ *    must be a Node built-in (they run nothing of yours) and the first statement the guard,
  *    e.g. `import { createRequire } from 'node:module'` then `require('help-guard')(…)`.
+ *    "In the file", not "before the guard": a static import written below the guard is still
+ *    evaluated before it, so `import 'dotenv/config'` on the last line runs first.
  * `first` is the line that runs before the guard when it is not guarded.
  */
 function inspect(file) {
@@ -34,15 +38,17 @@ function inspect(file) {
   if (!esm) return { esm, guarded: CJS_GUARD.test(lines[0] || ''), first: lines[0] || '' };
 
   if (ESM_GUARD.test(lines[0] || '')) return { esm, guarded: true, first: lines[0] };
-  let i = 0;
-  for (; i < lines.length && lines[i].startsWith('import '); i++) {
-    const spec = specifier(lines[i]);
-    if (ESM_GUARD.test(lines[i])) return { esm, guarded: false, first: lines[0] }; // guard import, but not first
-    if (!spec || !BUILTIN.has(spec)) return { esm, guarded: false, first: lines[i] };
+  const text = lines.join('\n');
+  for (const m of text.matchAll(STATIC_DEP)) {
+    if (ESM_GUARD.test(m[0])) return { esm, guarded: false, first: lines[0] }; // guard import, but not first
+    if (!BUILTIN.has(m[1])) return { esm, guarded: false, first: m[0].split('\n')[0] };
   }
-  // Statements a guard may follow: binding `require` from createRequire.
-  while (i < lines.length && /^(const|let|var)\s+\w+\s*=\s*createRequire\(/.test(lines[i])) i++;
-  return { esm, guarded: CJS_GUARD.test(lines[i] || ''), first: lines[i] || lines[0] || '' };
+  // The first statement once the (built-in) imports are set aside, past any binding of
+  // `require` from createRequire.
+  const rest = text.replace(STATIC_DEP, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  let i = 0;
+  while (i < rest.length && /^(const|let|var)\s+\w+\s*=\s*createRequire\(/.test(rest[i])) i++;
+  return { esm, guarded: CJS_GUARD.test(rest[i] || ''), first: rest[i] || lines[0] || '' };
 }
 
 module.exports = { inspect, code };
