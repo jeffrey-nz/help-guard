@@ -1,6 +1,6 @@
 {
   "name": "help-guard",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Make --help describe a Node script instead of running it: prints the file's own header comment and exits, before any import or client runs.",
   "main": "index.js",
   "exports": {
